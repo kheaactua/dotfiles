@@ -142,6 +142,15 @@ if [[ ! "1" == "${skip_submodules}" ]]; then
   dotfiles_clone_submodules
 fi
 
+# This is a public repo: force the personal identity locally (overriding any
+# global/work includeIf identity) and install the pre-commit hooks that guard it.
+git -C "${DOTFILES_DIR}" config user.email "matthew.g.russell@gmail.com"
+if _exists pre-commit; then
+  (cd "${DOTFILES_DIR}" && pre-commit install)
+else
+  echo "WARNING: pre-commit not found; hooks not installed (pip install pre-commit)"
+fi
+
 cd "${h}" || exit 1
 
 #
