@@ -100,7 +100,7 @@ function dotfiles_install_cargo()
 
 function dotfiles_install_cargo_crates()
 {
-  local -a crates=( ripgrep du-dust fd-find )
+  local -a crates=( ripgrep du-dust fd-find bob-nvim )
 
   _exists cargo || return 1
   # --locked builds with the versions the crate was released with
@@ -118,11 +118,18 @@ function dotfiles_install_cargo_crates()
 #   fi
 # }
 
+# True if sudo can run without prompting (passwordless rule or a cached
+# credential), so callers never block waiting for a password.
+function dotfiles_can_sudo()
+{
+  _exists sudo && sudo -n true 2>/dev/null
+}
+
 function dotfiles_install_tpm()
 {
   local home=${1:-${HOME}}
 
-  if [[ ! -e "${home}/.tmux/plugins/tpm" && $(_exists tmux) ]]; then
+  if [[ ! -e "${home}/.tmux/plugins/tpm" ]] && _exists tmux; then
     echo "installing tmux"
     mkdir -p "${home}/.tmux/plugins"
     git clone https://github.com/tmux-plugins/tpm "${home}/.tmux/plugins/tpm"
@@ -285,6 +292,19 @@ function dotfiles_install_fzf()
     git pull
   fi
   yes | "${home}/.fzf/install"
+}
+
+# Installs uv into ~/.local/bin if it is missing, otherwise updates it.  Uses
+# Astral's standalone installer (no sudo, and distro packages are often old).
+function dotfiles_install_uv()
+{
+  if ! _exists uv; then
+    # Don't let the installer edit shell rc files; ~/.local/bin is already on PATH
+    curl -LsSf https://astral.sh/uv/install.sh | UV_NO_MODIFY_PATH=1 sh
+  elif ! uv self update; then
+    # `self update` is refused for a uv installed by a package manager
+    echo "uv was not updated (managed by a package manager?)"
+  fi
 }
 
 function dotfiles_install_pyvenv()

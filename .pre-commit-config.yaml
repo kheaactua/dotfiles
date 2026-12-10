@@ -24,3 +24,13 @@ repos:
         entry: .pre-commit-hooks/check-banned-content.sh message
         language: script
         stages: [commit-msg]
+
+  # Shell lint, run from a pip-packaged shellcheck so nothing needs installing.
+  # Warnings and above.  Limited to the files that are clean; widen `files`
+  # as lib/*.sh is tidied (about 20 existing warnings there).
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.10.0.1
+    hooks:
+      - id: shellcheck
+        args: [--severity=warning]
+        files: ^(setup_dotfiles\.sh|lib/args\.sh)$

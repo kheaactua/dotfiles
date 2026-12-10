@@ -1,5 +1,5 @@
 #!/bin/bash
-# shellcheck disable=SC2155
+# shellcheck disable=SC2155,SC2154  # SC2154: skip_* are set by parse_args (lib/args.sh)
 
 # This script used to attempt to use dotfiles from the windows partition if
 # this was running on the WSL (if WINHOME was defined), however this just
@@ -11,129 +11,18 @@
 #
 declare h="${HOME}"
 
-declare -r DOTFILES_DIR="$( cd "$(dirname "$0")" >/dev/null 2>&1 ; pwd -P )"
+declare -r DOTFILES_DIR="$( cd "$(dirname "$0")" >/dev/null 2>&1 || exit 1 ; pwd -P )"
 source "${DOTFILES_DIR}/lib/detect_platform.sh"
 source "${DOTFILES_DIR}/lib/rclib.sh"
 source "${DOTFILES_DIR}/lib/lib.sh"
 source "${DOTFILES_DIR}/lib/secret.sh"
+source "${DOTFILES_DIR}/lib/args.sh"
 
-ARGUMENT_STR_LIST=(
-  "home"
-)
-# TODO re-write these to change skip to include
-ARGUMENT_FLAG_LIST=(
-  "skip-apt"
-  "install-powerline"
-  "skip-fzf"
-  "skip-python-venv"
-  "skip-tmux"
-  "skip-submodules"
-  "skip-zplug"
-  "skip-rofi"
-  "skip-i3"
-  "skip-gnupg"
-  "skip-cargo"
-  "small"
-  "stow"
-)
-
-# read arguments
-opts=$(getopt \
-    --longoptions "$(printf "%s:," "${ARGUMENT_STR_LIST[@]}")$(printf "%s," "${ARGUMENT_FLAG_LIST[@]}")" \
-    --name "$(basename "$0")" \
-    --options "" \
-    -- "$@"
-)
-eval set --$opts
-
-declare skip_apt=0
-declare skip_powerline=1
-declare skip_python_venv=0
-declare skip_fzf=0
-declare skip_tmux=0
-declare skip_submodules=0
-declare skip_zplug=0
-declare skip_rofi=0
-declare skip_i3=0
-declare skip_gnupg=0
-declare skip_cargo=0
-declare just_stow=0
-while [[ "" != $1 ]]; do
-  case "$1" in
-  "--home")
-    shift
-    h=$1
-    ;;
-  "--skip-apt")
-    skip_apt=1
-    ;;
-  "--install-powerline")
-    skip_powerline=0
-    ;;
-  "--skip-python-venv")
-    skip_python_venv=1
-    ;;
-  "--skip-fzf")
-    skip_fzf=1
-    ;;
-  "--skip-tmux")
-    skip_tmux=1
-    ;;
-  "--skip-submodules")
-    skip_submodules=1
-    ;;
-  "--skip-zplug")
-    skip_zplug=1
-    ;;
-  "--skip-rofi")
-    skip_rofi=1
-    ;;
-  "--skip-i3")
-    skip_i3=1
-    ;;
-  "--skip-gnupg")
-    skip_gnupg=1
-    ;;
-  "--skip-cargo")
-    skip_cargo=1
-    ;;
-  "--small")
-    skip_apt=1
-    skip_tmux=1
-    skip_fzf=1
-    skip_python_venv=1
-    skip_powerline=1
-    skip_submodules=1
-    skip_rofi=1
-    skip_i3=1
-    skip_gnupg=1
-    skip_cargo=1
-    ;;
-  "--stow")
-    skip_apt=1
-    skip_tmux=1
-    skip_fzf=1
-    skip_python_venv=1
-    skip_powerline=1
-    skip_submodules=1
-    skip_rofi=1
-    skip_i3=1
-    skip_gnupg=1
-    skip_cargo=1
-    just_stow=1
-    ;;
-  "--")
-    shift
-    break
-    ;;
-  esac
-  shift
-done
+parse_args "$@"
 
 echo "Using home: ${h}"
 
 declare -r backup_dir="${h}/.dotfiles_backup"
-declare -r DFTMP="$(mktemp -d)"
 declare -r VENVS="${h}/.virtualenvs"
 
 # First ensure that the submodules in this repo
@@ -159,21 +48,23 @@ cd "${h}" || exit 1
 #
 
 if [[ "1" != "${skip_apt}" ]]; then
-  pkgs=(curl stow git rlwrap pinentry-gnome3 pinentry-curses pinentry-tty rofi autorandr)
-  is_ubuntu && sudo apt-get install -qy "${pkgs[@]}" environment-modules pass
-  is_arch   && sudo pacman -S --noconfirm "${pkgs[@]}" which inetutils rofi-pass
+  if ! dotfiles_can_sudo; then
+    echo "WARNING: sudo needs a password (run 'sudo -v' first); skipping package install"
+  else
+    pkgs=(curl stow git rlwrap pinentry-gnome3 pinentry-curses pinentry-tty rofi autorandr)
+    is_ubuntu && sudo apt-get install -qy "${pkgs[@]}" environment-modules pass \
+      git-remote-gcrypt golang-docker-credential-helpers
+    is_arch   && sudo pacman -S --noconfirm "${pkgs[@]}" which inetutils rofi-pass
+  fi
 fi
 
 # TODO
 # Other things to setup that aren't handled
 # bash won't stow on a new system because .bashrc exists by default
-# https://github.com/spwhitton/git-remote-gcrypt , which needs python3-docutils
+# git-remote-gcrypt and docker-credential-pass: installed from apt on Ubuntu,
+#   but on Arch they are AUR only (git-remote-gcrypt, docker-credential-pass-bin)
 # Installing rustup: curl https://sh.rustup.rs -sSf | sh
 #   Add this to dotfiles_install_cargo
-# cargo install bob-nvim
-# curl -LsSf https://astral.sh/uv/install.sh | sh
-# docker-credential-helper: https://github.com/docker/docker-credential-helpers/releases
-#   Manually install this (with a symlink) to /usr/local/bin
 # rofi-pass on ubuntu.  https://github.com/carnager/rofi-pass and `sudo make`
 
 #
@@ -189,7 +80,7 @@ fi
 
 [[ "khea" == "$(hostname)" ]] && stows+=('xinit')
 
-[[ $(_exists tmux) && "1" != "${skip_tmux}" ]] && dotfiles_install_tpm "${h}"
+[[ "1" != "${skip_tmux}" ]] && _exists tmux && dotfiles_install_tpm "${h}"
 
 _exists screen && stows+=('screen')
 _exists sqlite3 && stows+=('sqlite')
@@ -205,11 +96,13 @@ cd "$h" || exit 1
 
 dotfiles_setup_ssh_config "${h}"
 
-if [[ "1" != "${skip_zplug}" ]]; then
-  dotfiles_install_zplug "${h}" "${DFTMP}"
-else
-  echo "Skipped installing zplug"
-fi
+# I've mostly switched to Fish now, so I'd consider this deprecated.
+# declare -r DFTMP="$(mktemp -d)"
+# if [[ "1" != "${skip_zplug}" ]]; then
+#   dotfiles_install_zplug "${h}" "${DFTMP}"
+# else
+#   echo "Skipped installing zplug"
+# fi
 
 if [[ "1" != "${skip_rofi}" ]]; then
   stows+=('rofi')
@@ -231,7 +124,6 @@ elif [ "$XDG_SESSION_DESKTOP" = "i3" ] || [ "$DESKTOP_SESSION" = "i3" ]; then
   current_wm="i3"
 fi
 
-skip_i3=0
 if [[ "1" != "${skip_i3}" ]]; then
   if [ "i3" == "${current_wm}" ]; then
     dotfiles_install_i3 "${h}"
@@ -271,6 +163,13 @@ else
   echo "Skipped installing fzf"
 fi
 
+# uv (install or update)
+if [[ "1" != "${skip_uv}" ]]; then
+  dotfiles_install_uv
+else
+  echo "Skipped installing uv"
+fi
+
 # Setup default virtualenv
 if [[ "1" != "${skip_python_venv}" ]]; then
   dotfiles_install_pyvenv "${h}" "${VENVS}"
@@ -290,16 +189,20 @@ if [[ ! -e "${h}/.ssh/tmp" ]]; then
   chmod 700 "${h}/.ssh"
 fi
 
-for s in "${stows[@]}"; do
-  dotfiles_stow_package "${DOTFILES_DIR}/stow" "${h}" "${s}" "${backup_dir}"
-done
+if [[ "1" != "${skip_stow}" ]]; then
+  for s in "${stows[@]}"; do
+    dotfiles_stow_package "${DOTFILES_DIR}/stow" "${h}" "${s}" "${backup_dir}"
+  done
+else
+  echo "Skipped stowing"
+fi
 
 #
 # Setup's that can or should occur after stow
 #
 
 # NPM packages
-if [[ "1" != "${just_stow}" ]]; then
+if [[ "1" != "${skip_npm}" ]]; then
   dotfiles_install_npm "${h}"
 else
   echo "Skipping npm install"
@@ -317,6 +220,6 @@ dotfiles_setup_neovim_launcher "${h}"
 
 # Install every dotfiles-secret-<domain> repository present whose
 # host-patterns match this host
-dotfiles_secret_install_all "${h}"
+[[ "1" != "${skip_stow}" ]] && dotfiles_secret_install_all "${h}"
 
 # vim: ts=2 sw=2 sts=0 ff=unix et :
