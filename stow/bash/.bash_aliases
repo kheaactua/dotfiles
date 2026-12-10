@@ -13,13 +13,13 @@ alias df="df -h"
 alias tclsh="rlwrap tclsh"
 alias ip="ip --color"
 
-if _exists exa; then
-   alias ls="exa --header --long --sort=newest --tree --all --level=1 --ignore-glob=\".git|.github|.clang-format|.gitignore\""
+if _exists eza; then
+   alias ls="eza --header --long --sort=newest --tree --all --level=1 --ignore-glob=\".git|.github|.clang-format|.gitignore\""
 else
    alias ls="ls -lAhtrFG --color=auto"
 fi
-if _exists htop; then
-   alias htop=ytop
+if _exists btop; then
+   alias htop=btop
 fi
 if _exists dust; then
    alias du=dust

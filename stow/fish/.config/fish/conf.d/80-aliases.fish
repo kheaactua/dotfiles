@@ -20,16 +20,16 @@ alias df="df -h"
 alias tclsh="rlwrap tclsh"
 alias ip="ip --color"
 
-# ls alias - conditional based on exa availability
-if _exists exa
-    alias ls="exa --header --long --sort=newest --tree --all --level=1 --ignore-glob='.git|.github|.clang-format|.gitignore'"
+# ls alias - conditional based on eza availability
+if _exists eza
+    alias ls="eza --header --long --sort=newest --tree --all --level=1 --ignore-glob='.git|.github|.clang-format|.gitignore'"
 else
     alias ls="ls -lAhtrFG --color=auto"
 end
 
-# htop/ytop
-if _exists ytop
-    alias htop=ytop
+# htop/btop
+if _exists btop
+    alias htop=btop
 end
 
 # fd/fdfind handling

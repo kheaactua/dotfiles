@@ -236,6 +236,21 @@ if [[ "1" != "${skip_i3}" ]]; then
   if [ "i3" == "${current_wm}" ]; then
     dotfiles_install_i3 "${h}"
     stows+=('i3')
+
+    # Per-host lock screen colours (read by do_lock.sh).  Untracked so that
+    # hostnames stay out of this public repo; only created if missing.
+    lock_colours="${h}/.config/lock-colours"
+    if [[ ! -e "${lock_colours}" ]]; then
+      cat > "${lock_colours}" <<'EOF'
+# Lock screen colour per host, read by ~/bin/do_lock.sh.
+# One "<hostname glob> <theme>" per line, first match wins:
+#   my-laptop     blue
+#   work-*        green
+# Themes: blue green purple orange teal red
+# Hosts not listed here fall back to the defaults in do_lock.sh.
+EOF
+      chmod 600 "${lock_colours}"
+    fi
   elif [ "sway" == "${current_wm}" ]; then
     # dotfiles_install_sway "${h}"
     stows+=('sway')

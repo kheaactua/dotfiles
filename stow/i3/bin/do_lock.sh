@@ -3,68 +3,71 @@
 # Hostname-aware i3lock-color with different themes for each machine
 # Makes it easy to identify which computer is locked
 
+HOSTNAME=$(hostname)
+
+# Which theme a host gets, first match wins:
+#   1. ~/.config/lock-colours, lines of "<hostname glob> <theme>".  Not tracked
+#      here, so hosts that shouldn't be named in a public repo go in it (a
+#      dotfiles-secret-* repo can stow it).
+#   2. The hosts listed below.
+#   3. A theme picked by hashing the hostname, so it is stable per host.
+THEME=""
+COLOURS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/lock-colours"
+if [[ -r "$COLOURS_FILE" ]]; then
+    while read -r pattern name _ || [[ -n "$pattern" ]]; do
+        [[ -z "$pattern" || "$pattern" == \#* ]] && continue
+        # shellcheck disable=SC2053
+        if [[ "$HOSTNAME" == $pattern ]]; then
+            THEME="$name"
+            break
+        fi
+    done < "$COLOURS_FILE"
+fi
+
+if [[ -z "$THEME" ]]; then
+    case "$HOSTNAME" in
+        khea) THEME="purple" ;;
+        *)
+            # purple is left out so that it always means khea
+            palette=(blue green orange teal red)
+            read -r sum _ < <(printf '%s' "$HOSTNAME" | cksum)
+            THEME="${palette[sum % ${#palette[@]}]}"
+            ;;
+    esac
+fi
+
+# i3lock-color uses RRGGBBAA format (with alpha channel)
+TEXT_COLOR="ffffffff"         # White text
+VERIF_COLOR="10b981ff"        # Green when verifying
+WRONG_COLOR="ef4444ff"        # Red when wrong
+case "$THEME" in
+    blue)
+        BG_COLOR="1e3a8aff"; RING_COLOR="3b82f6ff"; INSIDE_COLOR="1e40afff" ;;
+    green)
+        BG_COLOR="166534ff"; RING_COLOR="22c55eff"; INSIDE_COLOR="15803dff"
+        VERIF_COLOR="3b82f6ff" ;;
+    purple)
+        BG_COLOR="581c87ff"; RING_COLOR="a855f7ff"; INSIDE_COLOR="7c3aedff" ;;
+    orange)
+        BG_COLOR="9a3412ff"; RING_COLOR="f97316ff"; INSIDE_COLOR="c2410cff" ;;
+    teal)
+        BG_COLOR="115e59ff"; RING_COLOR="14b8a6ff"; INSIDE_COLOR="0f766eff" ;;
+    *)
+        # red, and any misspelt theme name
+        BG_COLOR="991b1bff"; RING_COLOR="ef4444ff"; INSIDE_COLOR="dc2626ff"
+        WRONG_COLOR="fbbf24ff" ;;
+esac
+
 # Plain i3lock rejects the i3lock-color options below and would exit without
 # locking, so fall back to a simple lock.  i3lock-color's version ends in ".c.N".
 if ! i3lock --version 2>&1 | grep -qE '[0-9]\.c\.[0-9]'; then
-    # Same as the old plain script: lock, then blank the displays
-    i3lock --ignore-empty-password --nofork &
+    # Lock in the host colour (RRGGBB, no alpha), then blank the displays
+    i3lock --ignore-empty-password --nofork --color="${BG_COLOR:0:6}" &
     sleep 3 && xset dpms force suspend
     wait
     command -v numlockx >/dev/null && numlockx on
     exit 0
 fi
-
-HOSTNAME=$(hostname)
-
-# Define color themes for each hostname
-# i3lock-color uses RRGGBBAA format (with alpha channel)
-case "$HOSTNAME" in
-    UGC147YVDS3)
-        # Work laptop - Blue theme
-        BG_COLOR="1e3a8aff"           # Dark blue background
-        RING_COLOR="3b82f6ff"         # Blue ring
-        INSIDE_COLOR="1e40afff"       # Inside color
-        TEXT_COLOR="ffffffff"         # White text
-        VERIF_COLOR="10b981ff"        # Green when verifying
-        WRONG_COLOR="ef4444ff"        # Red when wrong
-        ;;
-    UGC14VW7PZ3)
-        # Work desktop - Green theme
-        BG_COLOR="166534ff"           # Dark green background
-        RING_COLOR="22c55eff"         # Green ring
-        INSIDE_COLOR="15803dff"       # Inside color
-        TEXT_COLOR="ffffffff"         # White text
-        VERIF_COLOR="3b82f6ff"        # Blue when verifying
-        WRONG_COLOR="ef4444ff"        # Red when wrong
-        ;;
-    khea)
-        # Home - Purple theme
-        BG_COLOR="581c87ff"           # Dark purple background
-        RING_COLOR="a855f7ff"         # Purple ring
-        INSIDE_COLOR="7c3aedff"       # Inside color
-        TEXT_COLOR="ffffffff"         # White text
-        VERIF_COLOR="10b981ff"        # Green when verifying
-        WRONG_COLOR="ef4444ff"        # Red when wrong
-        ;;
-    WGC30047YVDS3)
-        # Work laptop - Orange theme
-        BG_COLOR="9a3412ff"           # Dark orange background
-        RING_COLOR="f97316ff"         # Orange ring
-        INSIDE_COLOR="c2410cff"       # Inside color
-        TEXT_COLOR="ffffffff"         # White text
-        VERIF_COLOR="10b981ff"        # Green when verifying
-        WRONG_COLOR="ef4444ff"        # Red when wrong
-        ;;
-    *)
-        # Default - Red theme (for unknown hosts)
-        BG_COLOR="991b1bff"           # Dark red background
-        RING_COLOR="ef4444ff"         # Red ring
-        INSIDE_COLOR="dc2626ff"       # Inside color
-        TEXT_COLOR="ffffffff"         # White text
-        VERIF_COLOR="10b981ff"        # Green when verifying
-        WRONG_COLOR="fbbf24ff"        # Yellow when wrong
-        ;;
-esac
 
 # Pause notifications while locked so they don't show through the lock screen
 command -v dunstctl >/dev/null && dunstctl set-paused true
