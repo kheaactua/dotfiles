@@ -32,6 +32,7 @@ stow/blender/.config/**/config/startup.blend
 stow/blender/.config/**/config/userpref.blend
 stow/blender/.config/**/extensions
 stow/blender/.config/4.2
+stow/blender/.config/blender/4.5/scripts/presets/bgs/
 stow/blender/.config/blender/bak.*
 stow/clangd/
 stow/dircolors/

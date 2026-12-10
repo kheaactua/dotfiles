@@ -227,10 +227,7 @@ TOHERE
 }
 
 function dotfiles_clone_submodules() {
-	pushd "${DOTFILES_DIR}" || return 1
-	git submodule init
-	git submodule update
-  popd
+  git -C "${DOTFILES_DIR}" submodule update --init
 }
 
 function dotfiles_install_npm() {
@@ -248,8 +245,10 @@ function dotfiles_install_npm() {
   fi
   \. "${NVM_DIR}/nvm.sh"
 
-  # "node" is nvm's alias for the latest release
-  nvm install node || return 1
+  # LTS rather than "node" (latest), which can pull in an alpha that the
+  # bundled npm doesn't support
+  nvm install --lts || return 1
+  nvm alias default 'lts/*'
 
   [[ -e "${HOME}/.npm_packages" ]] || mkdir -p "${HOME}/.npm_packages"
 
@@ -286,12 +285,12 @@ function dotfiles_install_fzf()
 
   if [[ ! -e "${home}/.fzf" ]]; then
     git clone --depth 1 https://github.com/junegunn/fzf.git "${home}/.fzf" || return 1
-    cd "${home}/.fzf" || return 1
   else
-    pushd "${home}/.fzf" || return 1
-    git pull
+    git -C "${home}/.fzf" pull
   fi
-  yes | "${home}/.fzf/install"
+  # --bin: only fetch/build the binary, and leave shell rc files alone (fish
+  # gets its bindings from fzf.fish, and ~/.fzf/bin is added to PATH there)
+  "${home}/.fzf/install" --bin
 }
 
 # Installs uv into ~/.local/bin if it is missing, otherwise updates it.  Uses
@@ -324,12 +323,8 @@ function dotfiles_install_pyvenv()
 
     if [[ ! -e "${venvs}/${DEFAULT_PYTHON_VENV}" ]]; then
       mkdir -p "${venvs}"
-      pushd .
-      cd "${venvs}" || return 1
       echo "Creating virtual python environment ${DEFAULT_PYTHON_VENV}"
-      # python3 -m env "${DEFAULT_PYTHON_VENV}"
-      uv venv "${DEFAULT_PYTHON_VENV}"
-      popd || return 1
+      uv venv "${venvs}/${DEFAULT_PYTHON_VENV}"
     fi
   fi
 }

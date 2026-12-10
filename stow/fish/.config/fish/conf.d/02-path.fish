@@ -30,7 +30,8 @@ path_prepend "$HOME/.npm_packages/bin"
 
 # NVM node installation
 if test -e "$HOME/.nvm/versions/node"
-    set -l latest_node (command ls -1 "$HOME/.nvm/versions/node" | tail -1)
+    # Highest version by number, ignoring pre-releases such as v27.0.0-alpha.0.1.1
+    set -l latest_node (command ls -1 "$HOME/.nvm/versions/node" | string match -rv -- '-' | sort -V | tail -1)
     if test -n "$latest_node"
         path_prepend "$HOME/.nvm/versions/node/$latest_node/bin"
     end
