@@ -1,6 +1,7 @@
 **/autorandr/**/.tmp
 dotfiles-secret*/
 TEST.dotfiles-secret*/
+DEL*
 *.swp
 .aider*
 .last_check
