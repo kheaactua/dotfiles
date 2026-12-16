@@ -70,7 +70,7 @@ fi
 #
 # Declare the stows we want to install
 declare -a stows;
-stows+=(zsh bash bat vnc gdb neovim vim tmux git p10k env-modules procs rlwrap zellij screenlayout autorandr npm zoxide ripgrep kitty sway ccache fish polybar containers)
+stows+=(zsh bash bat gdb neovim vim tmux git p10k env-modules procs rlwrap zellij screenlayout autorandr npm zoxide ripgrep kitty sway ccache fish polybar containers)
 
 if [[ "1" != "${skip_powerline}" ]]; then
   dotfiles_install_powerline_fonts
@@ -84,10 +84,6 @@ fi
 
 _exists screen && stows+=('screen')
 _exists sqlite3 && stows+=('sqlite')
-
-if _exists vncserver || _exists tightvncserver; then
-  stows+=('vnc')
-fi
 
 # Create a backup directory:
 [[ -e "${backup_dir}" ]] || mkdir -p "${backup_dir}"
