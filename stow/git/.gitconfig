@@ -46,4 +46,11 @@
 [clangFormat]
 	binary = clang-format-18
 
+; Personal repos: match on remote URL so location on disk does not matter.
+; Must come after the work include so it overrides it.
+[includeIf "hasconfig:remote.*.url:https://*github.com/kheaactua/**"]
+	path = ~/.gitconfig-personal
+[includeIf "hasconfig:remote.*.url:*github.com:kheaactua/**"]
+	path = ~/.gitconfig-personal
+
 ; vim: ts=2 sw=2 sts=0 noet ft=gitconfig :

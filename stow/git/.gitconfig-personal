@@ -1,0 +1,4 @@
+; Applied to any repo whose remote points at the personal GitHub account
+; (see includeIf hasconfig rules in .gitconfig)
+[credential "https://github.com"]
+  username = kheaactua

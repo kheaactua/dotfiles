@@ -7,6 +7,7 @@ DEL*
 .last_check
 .nvimlog
 *.md
+BAK.*
 DEL.*
 AUDIO_DEVICE_SELECTION.md
 POLYBAR_PER_MONITOR_THEMES.md

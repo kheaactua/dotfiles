@@ -13,15 +13,19 @@
 # screen before suspend. Use loginctl lock-session to lock your screen.
 exec --no-startup-id xss-lock --transfer-sleep-lock -- ${HOME}/bin/do_lock.sh
 
-# Auto-lock screen after 10 minutes of inactivity
-# -time 10 = 10 minutes until lock
+# Auto-lock screen after 30 minutes of inactivity
+# -time 30 = 30 minutes until lock
 # -notify 30 = show warning 30 seconds before locking
 # -t 10000 = notification timeout in milliseconds (10 seconds)
-exec --no-startup-id xautolock -time 10 -locker "${HOME}/bin/do_lock.sh" -notify 30 -notifier "notify-send -u critical -t 10000 'Screen will lock in 30 seconds'"
+exec --no-startup-id xautolock -time 30 -locker "${HOME}/bin/do_lock.sh" -notify 30 -notifier "notify-send -u critical -t 10000 'Screen will lock in 30 seconds'"
 
-# Turn off screens 15 minutes after inactivity (handled by xset dpms)
-# Values are in seconds: 900 = 15 minutes (Standby, Suspend, Off)
-exec --no-startup-id xset dpms 900 900 900
+# Disable X screensaver blanking (xautolock handles idle locking instead)
+# This prevents the screen from blanking at 10 minutes and triggering xss-lock prematurely
+exec --no-startup-id xset s off
+
+# Turn off screens 45 minutes after inactivity (handled by xset dpms)
+# Values are in seconds: 2700 = 45 minutes (Standby, Suspend, Off)
+exec --no-startup-id xset dpms 2700 2700 2700
 
 # Manual lock screen keybinding
 bindsym Ctrl+mod1+L exec ${HOME}/bin/do_lock.sh

@@ -195,6 +195,90 @@ class DisplayManager:
 
         return active
 
+    def fix_missing_resolutions(self):
+        """
+        Fix monitors that are stuck at low resolutions due to missing mode associations.
+        This checks each configured monitor and ensures its expected resolution is available.
+        """
+        if not self.monitors:
+            return
+
+        result = self._run_cmd(["xrandr", "--query"])
+        xrandr_output = result.stdout
+
+        for monitor in self.monitors:
+            # Parse the xrandr output to check if the monitor's expected resolution is available
+            monitor_section = []
+            capture = False
+
+            for line in xrandr_output.splitlines():
+                if line.startswith(monitor.device + " "):
+                    capture = True
+                    monitor_section.append(line)
+                elif capture:
+                    # Stop capturing when we hit the next monitor or a non-indented line
+                    if line and not line.startswith(" ") and not line.startswith("\t"):
+                        break
+                    monitor_section.append(line)
+
+            if not monitor_section:
+                logger.warning(f"Monitor {monitor.device} not found in xrandr output")
+                continue
+
+            # Check if the expected resolution is in the available modes
+            expected_res = monitor.resolution.split("+")[0]  # Strip position if present
+            resolution_available = False
+
+            for line in monitor_section:
+                if expected_res in line:
+                    resolution_available = True
+                    break
+
+            if not resolution_available:
+                # Try to find and add the resolution mode
+                logger.warning(f"Resolution {expected_res} not available for {monitor.device}")
+
+                # Look for the resolution mode anywhere in xrandr output (might be defined but not associated)
+                mode_exists = False
+                for line in xrandr_output.splitlines():
+                    # Check for the resolution with common suffixes (R for reduced blanking, etc)
+                    if expected_res in line and any(char.isdigit() for char in line):
+                        mode_exists = True
+                        break
+
+                # Try common variations of the mode name
+                mode_variations = [
+                    expected_res + "R",  # Reduced blanking
+                    expected_res,
+                    expected_res + "_60",
+                ]
+
+                for mode_name in mode_variations:
+                    logger.info(f"Attempting to add mode '{mode_name}' to {monitor.device}")
+                    result = self._run_cmd(
+                        ["xrandr", "--addmode", monitor.device, mode_name],
+                        check=False
+                    )
+
+                    if result.returncode == 0:
+                        logger.info(f"Successfully added mode '{mode_name}' to {monitor.device}")
+
+                        # Now apply the resolution
+                        logger.info(f"Applying resolution {mode_name} to {monitor.device}")
+                        apply_result = self._run_cmd(
+                            ["xrandr", "--output", monitor.device, "--mode", mode_name],
+                            check=False
+                        )
+
+                        if apply_result.returncode == 0:
+                            logger.info(f"Successfully applied {mode_name} to {monitor.device}")
+                            time.sleep(0.3)  # Give display time to settle
+                            break
+                        else:
+                            logger.warning(f"Failed to apply {mode_name}: {apply_result.stderr}")
+                    else:
+                        logger.debug(f"Could not add mode '{mode_name}': {result.stderr.strip()}")
+
     @property
     def monitors(self) -> List[Monitor]:
         """Return configured monitors based on hostname and number of displays"""
@@ -415,6 +499,13 @@ def main():
     # Give xrandr and i3wm a moment to settle
     time.sleep(0.5)
 
+    # Force xrandr to re-detect displays (fixes KVM switch issues)
+    # When switching back via KVM, monitors may appear connected but not active
+    # This forces them to reinitialize properly
+    logger.info("Forcing display re-detection for KVM compatibility...")
+    subprocess.run(["xrandr", "--auto"], capture_output=True, check=False)
+    time.sleep(0.3)  # Brief pause to let displays stabilize
+
     # Initialize managers
     display_mgr = DisplayManager()
 
@@ -422,6 +513,10 @@ def main():
     if not display_mgr.monitors:
         logger.error("No monitor configuration available, aborting")
         sys.exit(1)
+
+    # Fix any monitors stuck at low resolutions due to missing mode associations
+    logger.info("Checking for and fixing missing resolution modes...")
+    display_mgr.fix_missing_resolutions()
 
     # Arrange workspaces
     display_mgr.arrange_workspaces()
